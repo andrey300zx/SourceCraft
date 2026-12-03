@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>Рядом — подбор секций для детей</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/form.js" defer></script>
+</head>
+<body>
+  <header class="header">
+    <div class="shell header-inner">
+      <a class="brand" href="/" aria-label="Рядом — главная">
+        <svg width="38" height="38" viewBox="0 0 38 38" fill="none" aria-hidden="true">
+          <rect width="38" height="38" rx="13" fill="#246550"/>
+          <path d="M10 25c0-5 4-9 9-9h2a5 5 0 1 0-5-5" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
+          <circle cx="10" cy="26" r="3.5" fill="#f5ca9b"/><circle cx="26" cy="22" r="3" fill="#fff"/>
+        </svg>
+        <span>рядом<span class="brand-dot">.</span></span>
+      </a>
+      <a class="header-link" href="#application">Оставить заявку <span aria-hidden="true">→</span></a>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero shell" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="eyebrow"><span></span> Для родителей детей 4–12 лет</div>
+        <h1 id="hero-title">Успеете ли вы отвезти ребёнка на кружок после работы?</h1>
+        <p class="lead">Вручную подберём несколько секций в {{CITY_LOCATIVE}} и сразу покажем дорогу после работы, расписание и полную стоимость.</p>
+        <a class="button primary" href="#application">Оставить заявку на подбор <span aria-hidden="true">→</span></a>
+        <p class="hero-note">Без регистрации. Подборку готовит команда «Рядом».</p>
+      </div>
+      <div class="route-card" aria-label="Что мы учтём при ручном подборе">
+        <div class="route-label"><span class="small-mark"></span> Что учтём в подборке</div>
+        <div class="route-step">
+          <div class="route-icon pink" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><rect x="4" y="7" width="16" height="13" rx="2"/><path d="M9 7V4h6v3M4 12h16m-10 0v3h4v-3"/></svg>
+          </div>
+          <div><strong>После работы</strong><span>Когда вы можете выехать</span></div>
+        </div>
+        <div class="route-track"><span></span><small>Дорога к занятию</small></div>
+        <div class="route-step">
+          <div class="route-icon mint" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></svg>
+          </div>
+          <div><strong>Начало занятия</strong><span>Успеваете ли вы к нему</span></div>
+        </div>
+        <div class="route-bottom">
+          <div><span class="tick" aria-hidden="true">✓</span> Расписание</div>
+          <div><span class="tick" aria-hidden="true">✓</span> Полная стоимость</div>
+        </div>
+        <p class="route-caption">Схема подбора, а не расчёт конкретного маршрута.</p>
+      </div>
+    </section>
+    <section class="form-section" aria-labelledby="form-title">
+      <div class="shell form-layout">
+        <div class="form-intro">
+          <div class="eyebrow"><span></span> Заявка на подбор</div>
+          <h2 id="form-title">Расскажите о своих планах</h2>
+          <p>Укажите несколько деталей, чтобы команда могла вручную подобрать варианты и связаться с вами.</p>
+          <div class="what-next">
+            <span class="next-num" aria-hidden="true">→</span>
+            <div><strong>Что дальше?</strong><p>В ответном сообщении — адрес, дорога к началу занятия, расписание и полная стоимость каждого варианта. Если цену не удастся узнать, так и напишем.</p></div>
+          </div>
+          <p class="demo-note">Учебный прототип. Город запуска и условия подбора уточняются; используйте только тестовые данные.</p>
+        </div>
+        <div class="form-card" id="application">
+          <form id="application-form" action="/api/applications" method="post" novalidate>
+            <p class="required-note">Все поля обязательны для заполнения.</p>
+            <div class="field">
+              <label for="age">Возраст ребёнка <span aria-hidden="true">*</span></label>
+              <input id="age" name="age" type="number" min="4" max="12" step="1" placeholder="Например, 8" required aria-describedby="age-help age-error">
+              <p id="age-help" class="field-help">От 4 до 12 лет</p>
+              <p id="age-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="area">Район или школа <span aria-hidden="true">*</span></label>
+              <input id="area" name="area" type="text" placeholder="Например, Тестовый район" maxlength="150" required aria-describedby="area-error">
+              <p id="area-error" class="field-error" hidden></p>
+            </div>
+            <div class="field">
+              <label for="convenientTime">Удобное время <span aria-hidden="true">*</span></label>
+              <input id="convenientTime" name="convenientTime" type="text" placeholder="Например, будни, 18:00–19:00" maxlength="150" required aria-describedby="time-error">
+              <p id="time-error" class="field-error" hidden></p>
+            </div>
+            <fieldset class="contact-group">
+              <legend>Способ связи <span aria-hidden="true">*</span></legend>
+              <div class="field">
+                <label class="sub-label" for="contactMethod">Предпочтительный канал</label>
+                <select name="contactMethod" id="contactMethod" required aria-describedby="method-error">
+                  <option value="">Выберите способ связи</option>
+                  <option value="email">Электронная почта</option>
+                  <option value="phone">Телефон</option>
+                  <option value="telegram">Telegram</option>
+                </select>
+                <p id="method-error" class="field-error" hidden></p>
+              </div>
+              <div class="field">
+                <label class="sub-label" for="contact">Контакт для связи</label>
+                <input id="contact" name="contact" type="text" placeholder="Укажите контакт" maxlength="200" required aria-describedby="contact-error">
+                <p id="contact-error" class="field-error" hidden></p>
+              </div>
+            </fieldset>
+            <div id="form-error" class="notice error" role="alert" tabindex="-1" hidden></div>
+            <button id="submit-button" type="submit" class="button primary submit">Отправить заявку <span aria-hidden="true">→</span></button>
+            <div id="form-success" class="notice success" role="status" tabindex="-1" hidden></div>
+            <noscript><p class="notice error">Для отправки заявки включите JavaScript и обновите страницу.</p></noscript>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="shell footer-inner"><span class="footer-brand">рядом.</span><span>Учебный прототип · ручной подбор занятий</span></div>
+  </footer>
+</body>
+</html>
