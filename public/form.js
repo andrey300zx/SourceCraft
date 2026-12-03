@@ -56,6 +56,7 @@ function updateContactHint() {
   contact.inputMode = inputMode;
 }
 
+updateContactHint();
 method.addEventListener('change', () => {
   updateContactHint();
   clearFieldError('contact');

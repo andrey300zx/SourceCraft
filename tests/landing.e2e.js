@@ -44,11 +44,22 @@ test('Первый экран, ошибки, успешная заявка; бе
     await expect(page).toHaveURL(/#application$/);
     await expect(page.locator('#application-form')).toBeVisible();
 
+    const contactMethod = page.locator('#contactMethod');
+    await expect(contactMethod.locator('option')).toHaveText(['Электронная почта', 'Телефон', 'Telegram']);
+    await expect(contactMethod).toHaveValue('email');
+    await expect(page.locator('#contact')).toHaveAttribute('placeholder', 'parent@example.com');
+    await contactMethod.selectOption('phone');
+    await expect(page.locator('#contact')).toHaveAttribute('inputmode', 'tel');
+    await contactMethod.selectOption('telegram');
+    await expect(page.locator('#contact')).toHaveAttribute('placeholder', '@username');
+    await contactMethod.selectOption('email');
+
     await submit(page);
     await expect(page.locator('#form-error')).toBeVisible();
-    for (const id of ['age-error', 'area-error', 'time-error', 'method-error', 'contact-error']) {
+    for (const id of ['age-error', 'area-error', 'time-error', 'contact-error']) {
       await expect(page.locator('#' + id)).toBeVisible();
     }
+    await expect(page.locator('#method-error')).toBeHidden();
     expect(env.db.prepare('SELECT COUNT(*) AS n FROM applications').get().n).toBe(0);
 
     await fill(page);
@@ -69,6 +80,7 @@ test('Первый экран, ошибки, успешная заявка; бе
     await expect(page.locator('#form-success')).toHaveText('Заявка принята. Подберём варианты вручную и свяжемся с вами указанным способом.');
     await expect(page.locator('#form-error')).toBeHidden();
     await expect(page.locator('#age')).toHaveValue('');
+    await expect(contactMethod).toHaveValue('email');
     const row = env.db.prepare('SELECT * FROM applications').get();
     expect({ ...row }).toMatchObject({ age: 8, area: 'Тестовый район', contact: 'parent@example.com', contact_method: 'email', convenient_time: 'Будни, 18:00–19:00' });
     expect(env.db.prepare('SELECT COUNT(*) AS n FROM applications').get().n).toBe(1);
