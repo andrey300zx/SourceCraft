@@ -128,7 +128,7 @@ footer { padding: 22px 0; }
 .applications-page { min-height: calc(100vh - 155px); padding: 58px 0 85px; }
 .list-heading { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; flex-wrap: wrap; }
 .list-heading p { margin-bottom: 0; }
-.list-count { font-size: 14px; color: var(--muted); margin: 28px 0 12px; font-weight: 650; }
+.list-count { font-size: 14px; color: var(--muted); margin: 0; font-weight: 650; }
 .applications-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 16px; }
 .application-card, .empty-state { border: 1px solid var(--line); border-radius: 19px; background: #fff; padding: 25px; min-width: 0; }
 .application-title { border-bottom: 1px solid var(--line); padding-bottom: 12px; margin-bottom: 17px; }
@@ -141,4 +141,22 @@ footer { padding: 22px 0; }
   .header-actions { gap: 12px; }
   .applications-page { padding-top: 35px; }
   .application-card, .empty-state { padding: 20px; }
+}
+
+/* V3: навигация списка без изменения карточек и формы заявки. */
+.list-summary { display: flex; justify-content: space-between; align-items: baseline; gap: 6px 18px; flex-wrap: wrap; margin: 28px 0 12px; }
+.list-range { font-size: 13px; color: var(--muted); margin: 0; }
+.pagination { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 28px; }
+.pagination-top { margin: 0 0 18px; }
+.pagination-numbers { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px; }
+.pagination-link { display: inline-flex; align-items: center; justify-content: center; min-width: 42px; min-height: 42px; padding: 8px 12px; font-size: 14px; font-weight: 650; color: var(--green); border: 1px solid #b9d0c4; background: #fff; border-radius: 9px; }
+a.pagination-link:hover { background: #e8eee6; }
+.pagination-current { color: #fff; background: var(--green); border-color: var(--green); }
+.pagination-disabled { color: var(--muted); background: #f2f5ee; border-color: var(--line); opacity: .7; }
+.pagination-gap { color: var(--muted); padding: 0 4px; }
+@media (max-width: 480px) {
+  .list-summary { align-items: flex-start; flex-direction: column; }
+  .pagination { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pagination-numbers { grid-column: 1 / -1; grid-row: 1; }
+  .pagination > .pagination-link { min-width: 0; text-align: center; }
 }

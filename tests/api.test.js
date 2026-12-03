@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { readConfig } from '../src/config.js';
 import { getAuthSecret } from '../src/auth-secret.js';
 import { openDatabase } from '../src/db.js';
-import { fixture, login, signIn, cookieHeaders, post, getApplications, rows, parent, staff, otherParent, example } from './helpers.js';
+import { fixture, login, signIn, cookieHeaders, post, getApplications, rows, parent, staff, otherParent, example, seedPaginationApplications } from './helpers.js';
 
 test('Конфигурация V2, локальный ключ Better Auth сохраняется, некорректный ключ отклоняется', () => {
   const config = readConfig({});
@@ -252,4 +252,87 @@ test('Город из окружения экранируется как тек�
   const html = await (await fetch(env.url)).text();
   assert.ok(html.includes('&lt;script&gt;bad&lt;/script&gt;'));
   assert.ok(!html.includes('<script>bad</script>'));
+});
+
+
+test('V3: сервер выбирает по 10 записей после фильтрации по владельцу; все страницы без повторов', async t => {
+  const env = await fixture({ anotherParent: true });
+  t.after(() => env.close());
+  const { first, second } = seedPaginationApplications(env.db, 13, 10);
+  const all = rows(env.db).reverse();
+  const parentCookie = await login(env.url, parent);
+  const otherCookie = await login(env.url, otherParent);
+  const staffCookie = await login(env.url, staff);
+  for (const [cookie, expected] of [
+    [staffCookie, all],
+    [parentCookie, all.filter(row => row.owner_id === first)],
+    [otherCookie, all.filter(row => row.owner_id === second)],
+  ]) {
+    const totalPages = Math.ceil(expected.length / 10);
+    const ids = [];
+    for (let page = 1; page <= totalPages; page++) {
+      const response = await getApplications(env.url, cookie, `?page=${page}&owner_id=${second}&role=staff&pageSize=1000&limit=1000`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('cache-control'), 'no-store');
+      const { applications, pagination } = await response.json();
+      const from = (page - 1) * 10;
+      const batch = expected.slice(from, from + 10);
+      assert.deepEqual(applications.map(row => row.id), batch.map(row => row.id));
+      assert.deepEqual(pagination, { page, pageSize: 10, total: expected.length, totalPages, from: from + 1, to: from + batch.length });
+      ids.push(...applications.map(row => row.id));
+    }
+    assert.deepEqual(ids, expected.map(row => row.id));
+    assert.equal(new Set(ids).size, ids.length);
+  }
+  const firstPage = await (await getApplications(env.url, staffCookie)).json();
+  assert.deepEqual(firstPage.pagination, { page: 1, pageSize: 10, total: 23, totalPages: 3, from: 1, to: 10 });
+  // Гость не получает даже количество заявок; смена номера не меняет контроль доступа.
+  const denied = await getApplications(env.url, '', '?page=2');
+  assert.equal(denied.status, 401);
+  assert.ok(!('pagination' in await denied.json()));
+  const html = await (await fetch(env.url + '/applications?page=2', { headers: { cookie: parentCookie } })).text();
+  assert.ok(html.includes('Всего: 13') && html.includes('Показано 11–13 из 13'));
+  assert.ok(html.includes('Страница 2 из 2'));
+  assert.ok(!html.includes('Учебная заявка B-') && !html.includes(otherParent.email));
+});
+
+test('V3: некорректные номера и слишком большие значения безопасно нормализуются', async t => {
+  const env = await fixture({ anotherParent: true });
+  t.after(() => env.close());
+  seedPaginationApplications(env.db, 13, 10);
+  const staffCookie = await login(env.url, staff);
+  const expectedFirst = rows(env.db).reverse().slice(0, 10).map(row => row.id);
+  for (const value of ['0', '-1', 'abc', '2.5', '1e3', '9007199254740992', '', '01', 'Infinity', '1;DROP TABLE applications']) {
+    const response = await getApplications(env.url, staffCookie, '?page=' + encodeURIComponent(value));
+    assert.equal(response.status, 200, value);
+    const { applications, pagination } = await response.json();
+    assert.equal(pagination.page, 1, value);
+    assert.deepEqual(applications.map(row => row.id), expectedFirst, value);
+  }
+  const last = await (await getApplications(env.url, staffCookie, '?page=999999')).json();
+  assert.deepEqual(last.pagination, { page: 3, pageSize: 10, total: 23, totalPages: 3, from: 21, to: 23 });
+  assert.equal(last.applications.length, 3);
+  const parentCookie = await login(env.url, parent);
+  const parentLast = await (await getApplications(env.url, parentCookie, '?page=3')).json();
+  assert.equal(parentLast.pagination.totalPages, 2);
+  assert.equal(parentLast.pagination.page, 2);
+  assert.equal(parentLast.applications.length, 3);
+});
+
+test('V3: пустой список и ровно одна страница; корректный счётчик, без лишней навигации', async t => {
+  const env = await fixture({ anotherParent: true });
+  t.after(() => env.close());
+  const a = await login(env.url, parent);
+  const empty = await (await getApplications(env.url, a, '?page=999')).json();
+  assert.deepEqual(empty, { applications: [], pagination: { page: 1, pageSize: 10, total: 0, totalPages: 1, from: 0, to: 0 } });
+  const html = await (await fetch(env.url + '/applications?page=999', { headers: { cookie: a } })).text();
+  assert.ok(html.includes('У вас пока нет заявок'));
+  assert.ok(!html.includes('class="pagination"'));
+  seedPaginationApplications(env.db, 10, 0);
+  const response = await (await getApplications(env.url, a, '?page=2')).json();
+  assert.deepEqual(response.pagination, { page: 1, pageSize: 10, total: 10, totalPages: 1, from: 1, to: 10 });
+  assert.equal(response.applications.length, 10);
+  const one = await (await fetch(env.url + '/applications?page=2', { headers: { cookie: a } })).text();
+  assert.ok(one.includes('Показано 1–10 из 10'));
+  assert.ok(!one.includes('class="pagination"'));
 });

@@ -44,15 +44,52 @@ export function saveApplication(db, application, ownerId) {
   return Number(result.lastInsertRowid);
 }
 
-export function listApplications(db, user) {
-  const columns = `a.id, a.owner_id, a.age, a.area, a.convenient_time, a.contact_method,
-    a.contact, u.email AS owner_email`;
-  const from = 'FROM applications a JOIN "user" u ON u.id = a.owner_id';
-  if (user.role === 'parent') {
-    return db.prepare(`SELECT ${columns} ${from} WHERE a.owner_id = ? ORDER BY a.id DESC`).all(user.id);
-  }
-  if (user.role === 'staff') {
-    return db.prepare(`SELECT ${columns} ${from} ORDER BY a.id DESC`).all();
-  }
+const APPLICATION_COLUMNS = `a.id, a.owner_id, a.age, a.area, a.convenient_time, a.contact_method,
+  a.contact, u.email AS owner_email`;
+const APPLICATION_FROM = 'FROM applications a JOIN "user" u ON u.id = a.owner_id';
+export const PAGE_SIZE = 10;
+
+// Одинаковая область доступа для подсчёта, страницы и локальной диагностики.
+function listScope(user) {
+  if (user.role === 'parent') return { where: 'WHERE a.owner_id = ?', params: [user.id] };
+  if (user.role === 'staff') return { where: '', params: [] };
   throw new Error('Неизвестная роль.');
 }
+
+// Полный список используется только локальной командой db:list, не веб-маршрутами.
+export function listApplications(db, user) {
+  const { where, params } = listScope(user);
+  return db.prepare(`SELECT ${APPLICATION_COLUMNS} ${APPLICATION_FROM} ${where} ORDER BY a.id DESC`).all(...params);
+}
+
+function normalizePage(value) {
+  const raw = String(value ?? '');
+  if (!/^[1-9]\d*$/.test(raw)) return 1;
+  const page = Number(raw);
+  return Number.isSafeInteger(page) ? page : 1;
+}
+
+export function getApplicationPage(db, user, requestedPage) {
+  const { where, params } = listScope(user);
+  // Фильтр владельца применяется ДО COUNT и LIMIT/OFFSET, поэтому счётчики не раскрывают чужие заявки.
+  const { total } = db.prepare(`SELECT COUNT(*) AS total ${APPLICATION_FROM} ${where}`).get(...params);
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const page = Math.min(normalizePage(requestedPage), totalPages);
+  const offset = (page - 1) * PAGE_SIZE;
+  const applications = db.prepare(`
+    SELECT ${APPLICATION_COLUMNS} ${APPLICATION_FROM} ${where}
+    ORDER BY a.id DESC LIMIT ? OFFSET ?
+  `).all(...params, PAGE_SIZE, offset);
+  return {
+    applications,
+    pagination: {
+      page,
+      pageSize: PAGE_SIZE,
+      total,
+      totalPages,
+      from: applications.length ? offset + 1 : 0,
+      to: applications.length ? offset + applications.length : 0,
+    },
+  };
+}
+
