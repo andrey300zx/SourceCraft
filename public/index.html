@@ -8,6 +8,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/styles.css">
   <script src="/form.js" defer></script>
+  <script src="/auth-ui.js" defer></script>
 </head>
 <body>
   <header class="header">
@@ -20,7 +21,7 @@
         </svg>
         <span>рядом<span class="brand-dot">.</span></span>
       </a>
-      <a class="header-link" href="#application">Оставить заявку <span aria-hidden="true">→</span></a>
+      {{AUTH_NAV}}
     </div>
   </header>
   <main id="main">
@@ -30,7 +31,7 @@
         <h1 id="hero-title">Успеете ли вы отвезти ребёнка на кружок после работы?</h1>
         <p class="lead">Вручную подберём несколько секций в {{CITY_LOCATIVE}} и сразу покажем дорогу после работы, расписание и полную стоимость.</p>
         <a class="button primary" href="#application">Оставить заявку на подбор <span aria-hidden="true">→</span></a>
-        <p class="hero-note">Без регистрации. Подборку готовит команда «Рядом».</p>
+        <p class="hero-note">Для отправки заявки войдите в свою учётную запись. Подборку готовит команда «Рядом».</p>
       </div>
       <div class="route-card" aria-label="Что мы учтём при ручном подборе">
         <div class="route-label"><span class="small-mark"></span> Что учтём в подборке</div>
@@ -67,7 +68,10 @@
           <p class="demo-note">Учебный прототип. Город запуска и условия подбора уточняются; используйте только тестовые данные.</p>
         </div>
         <div class="form-card" id="application">
+          {{AUTH_PROMPT}}
           <form id="application-form" action="/api/applications" method="post" novalidate>
+            <fieldset class="form-fields" {{FORM_DISABLED}}>
+            <legend class="visually-hidden">Данные заявки</legend>
             <p class="required-note">Все поля обязательны для заполнения.</p>
             <div class="field">
               <label for="age">Возраст ребёнка <span aria-hidden="true">*</span></label>
@@ -105,6 +109,9 @@
             <div id="form-error" class="notice error" role="alert" tabindex="-1" hidden></div>
             <button id="submit-button" type="submit" class="button primary submit">Отправить заявку <span aria-hidden="true">→</span></button>
             <div id="form-success" class="notice success" role="status" tabindex="-1" hidden></div>
+            <a id="my-applications-link" class="after-submit-link" href="/applications" hidden>Посмотреть мои заявки →</a>
+            <a id="renew-session" class="after-submit-link" href="/login" hidden>Войти снова →</a>
+            </fieldset>
             <noscript><p class="notice error">Для отправки заявки включите JavaScript и обновите страницу.</p></noscript>
           </form>
         </div>
