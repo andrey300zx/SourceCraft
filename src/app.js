@@ -2,7 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { toNodeHandler, fromNodeHeaders } from 'better-auth/node';
 import { applicationSchema, fieldErrors } from './validation.js';
-import { saveApplication, listApplications } from './db.js';
+import { saveApplication, getApplicationPage } from './db.js';
 
 const MAX_BODY = 16 * 1024;
 const successMessage = 'Заявка принята. Подберём варианты вручную и свяжемся с вами указанным способом.';
@@ -65,6 +65,26 @@ function applicationCards(rows, staff) {
   }).join('');
 }
 
+function paginationControls({ page, totalPages }, top = false) {
+  if (totalPages <= 1) return '';
+  // Не строим ссылку на каждую страницу при длинном списке: показываем края и окно вокруг текущей.
+  const numbers = [...new Set([1, totalPages, ...Array.from({ length: 5 }, (_, i) => page - 2 + i)
+    .filter(number => number > 0 && number <= totalPages)])].sort((a, b) => a - b);
+  const link = (number, label, ariaLabel) => `<a class="pagination-link" href="/applications?page=${number}" aria-label="${ariaLabel}">${label}</a>`;
+  const disabled = label => `<span class="pagination-link pagination-disabled" aria-disabled="true">${label}</span>`;
+  const items = numbers.map((number, index) => {
+    const gap = index > 0 && number - numbers[index - 1] > 1
+      ? '<span class="pagination-gap" aria-hidden="true">…</span>' : '';
+    const item = number === page
+      ? `<span class="pagination-link pagination-current" aria-current="page" aria-label="Страница ${number}">${number}</span>`
+      : link(number, number, `Страница ${number}`);
+    return gap + item;
+  }).join('');
+  const previous = page > 1 ? link(page - 1, '← Предыдущая', 'Предыдущая страница') : disabled('← Предыдущая');
+  const next = page < totalPages ? link(page + 1, 'Следующая →', 'Следующая страница') : disabled('Следующая →');
+  return `<nav class="pagination${top ? ' pagination-top' : ''}" aria-label="Страницы заявок ${top ? 'вверху' : 'внизу'}">${previous}<div class="pagination-numbers">${items}</div>${next}</nav>`;
+}
+
 async function renderPage(res, req, filename, variables = {}) {
   const template = await readFile(new URL('../public/' + filename, import.meta.url), 'utf8');
   const content = template.replace(/\{\{([A-Z_]+)\}\}/g, (match, key) => Object.hasOwn(variables, key) ? variables[key] : match);
@@ -124,7 +144,8 @@ export function createRequestHandler({ db, auth, baseURL, city = '[городе]
         }
         if (req.method === 'GET') {
           // Фильтр выбирается исключительно по серверной сессии. Параметры URL не влияют на владельца.
-          return sendJson(res, 200, { applications: listApplications(db, user) });
+          const page = new URL(req.url, origin).searchParams.get('page');
+          return sendJson(res, 200, getApplicationPage(db, user, page));
         }
         if (user.role !== 'parent') {
           req.resume();
@@ -164,14 +185,19 @@ export function createRequestHandler({ db, auth, baseURL, city = '[городе]
           if (!user) return redirect(res, '/login?next=applications');
           if (!canRead(user)) return sendJson(res, 403, { message: 'Доступ запрещён.' });
           const staff = user.role === 'staff';
-          const rows = listApplications(db, user);
+          const requestedPage = new URL(req.url, origin).searchParams.get('page');
+          const { applications: rows, pagination } = getApplicationPage(db, user, requestedPage);
           return renderPage(res, req, 'applications.html', {
             AUTH_NAV: innerNavigation(user),
             PAGE_TITLE: staff ? 'Входящие заявки' : 'Мои заявки',
             PAGE_LEAD: staff ? 'Все заявки, которые родители отправили через лендинг.' : 'Здесь только заявки, которые вы оставили через лендинг.',
             ROLE_LABEL: staff ? 'Сотрудник' : 'Родитель',
-            LIST_COUNT: String(rows.length),
+            LIST_COUNT: String(pagination.total),
+            LIST_RANGE: pagination.total ? `Показано ${pagination.from}–${pagination.to} из ${pagination.total}` : 'Заявок нет',
+            PAGE_INDICATOR: `Страница ${pagination.page} из ${pagination.totalPages}`,
             LIST_ITEMS: applicationCards(rows, staff),
+            PAGINATION_TOP: paginationControls(pagination, true),
+            PAGINATION: paginationControls(pagination),
             NEW_APPLICATION: staff ? '' : '<a class="button primary" href="/#application">Новая заявка →</a>',
           });
         }

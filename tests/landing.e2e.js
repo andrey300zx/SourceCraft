@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { fixture, login, post, rows, parent, staff, otherParent, example } from './helpers.js';
+import { fixture, login, post, rows, parent, staff, otherParent, example, seedPaginationApplications } from './helpers.js';
 
 const submit = page => page.getByRole('button', { name: /Отправить заявку/ }).click();
 
@@ -156,6 +156,97 @@ test('V1-07: при отказе SQLite нет ложного подтвержд
     await expect(page.locator('#form-success')).toBeHidden();
     await expect(page.locator('#age')).toHaveValue('8');
     expect(rows(env.db)).toHaveLength(0);
+  } finally {
+    await env.close();
+  }
+});
+
+test('V3: три сценария подряд; навигация, диапазоны и изоляция заявок при нескольких страницах', async ({ page }) => {
+  const env = await fixture({ anotherParent: true });
+  try {
+    const { first } = seedPaginationApplications(env.db, 12, 10);
+    const errors = [];
+    const consoleErrors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', message => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    // Сценарий 1: родитель открывает лендинг и после входа отправляет заявку.
+    await page.goto(env.url);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Успеете ли вы отвезти ребёнка на кружок после работы?');
+    await page.getByRole('link', { name: 'Оставить заявку на подбор' }).click();
+    await page.locator('.auth-prompt').getByRole('link', { name: 'Войти' }).click();
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(/\/#application$/);
+    await fill(page);
+    await page.locator('#area').fill('Новая учебная заявка V3');
+    await submit(page);
+    await expect(page.locator('#form-success')).toContainText('Заявка принята.');
+    expect(rows(env.db)).toHaveLength(23);
+    expect(rows(env.db).at(-1)).toMatchObject({ owner_id: first, area: 'Новая учебная заявка V3' });
+    await signOut(page);
+
+    // Сценарий 2: родитель снова входит, просматривает свои заявки на двух страницах.
+    await page.goto(env.url + '/applications');
+    await expect(page).toHaveURL(/\/login\?next=applications$/);
+    await fillLogin(page, parent);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Мои заявки');
+
+    const topNav = page.getByRole('navigation', { name: 'Страницы заявок вверху' });
+    const cardTitles = () => page.locator('.application-title h2').allTextContents();
+    const titleIds = ids => ids.map(row => 'Заявка №' + row.id);
+    const own = rows(env.db).reverse().filter(row => row.owner_id === first);
+    await expect(page.locator('.list-count')).toHaveText('Всего: 13');
+    await expect(page.locator('.list-range')).toHaveText(/Показано 1–10 из 13.*Страница 1 из 2/);
+    await expect(page.locator('.application-card')).toHaveCount(10);
+    await expect(page.locator('.application-card').first()).toContainText('Новая учебная заявка V3');
+    const firstOwn = await cardTitles();
+    expect(firstOwn).toEqual(titleIds(own.slice(0, 10)));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await topNav.getByRole('link', { name: 'Следующая страница' }).click();
+    await expect(page).toHaveURL(/\?page=2$/);
+    await expect(page.locator('.list-range')).toHaveText(/Показано 11–13 из 13.*Страница 2 из 2/);
+    await expect(page.locator('.application-card')).toHaveCount(3);
+    await expect(topNav.getByRole('link', { name: 'Следующая страница' })).toHaveCount(0);
+    expect([...firstOwn, ...await cardTitles()]).toEqual(titleIds(own));
+    await expect(page.getByText(/Учебная заявка B-/)).toHaveCount(0);
+    await signOut(page);
+
+    // Сценарий 3: сотрудник входит и просматривает все 23 заявки через навигацию.
+    await page.goto(env.url + '/applications');
+    await fillLogin(page, staff);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Входящие заявки');
+    const all = rows(env.db).reverse();
+    await expect(page.locator('.list-count')).toHaveText('Всего: 23');
+    await expect(page.locator('.list-range')).toHaveText(/Показано 1–10 из 23.*Страница 1 из 3/);
+    await expect(page.locator('.application-card')).toHaveCount(10);
+    await expect(topNav.getByRole('link', { name: 'Предыдущая страница' })).toHaveCount(0);
+    const seen = await cardTitles();
+    await topNav.getByRole('link', { name: 'Следующая страница' }).click();
+    await expect(page.locator('.list-range')).toHaveText(/Показано 11–20 из 23.*Страница 2 из 3/);
+    await expect(page.locator('.application-card')).toHaveCount(10);
+    seen.push(...await cardTitles());
+    await page.getByRole('navigation', { name: 'Страницы заявок внизу' }).getByRole('link', { name: 'Следующая страница' }).click();
+    await expect(page).toHaveURL(/\?page=3$/);
+    await expect(page.locator('.list-range')).toHaveText(/Показано 21–23 из 23.*Страница 3 из 3/);
+    await expect(page.locator('.application-card')).toHaveCount(3);
+    await expect(topNav.getByRole('link', { name: 'Следующая страница' })).toHaveCount(0);
+    seen.push(...await cardTitles());
+    expect(seen).toEqual(titleIds(all));
+    expect(new Set(seen).size).toBe(23);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await topNav.getByRole('link', { name: 'Предыдущая страница' }).click();
+    await expect(page).toHaveURL(/\?page=2$/);
+    await expect(page.locator('.application-card')).toHaveCount(10);
+    await topNav.getByRole('link', { name: 'Страница 1', exact: true }).click();
+    await expect(page).toHaveURL(/\?page=1$/);
+    expect(await cardTitles()).toEqual(titleIds(all.slice(0, 10)));
+    await signOut(page);
+    await page.goto(env.url + '/applications?page=2');
+    await expect(page).toHaveURL(/\/login\?next=applications$/);
+    expect(errors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
   } finally {
     await env.close();
   }

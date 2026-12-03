@@ -1,7 +1,7 @@
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { randomBytes } from 'node:crypto';
-import { openDatabase, initializeApplications } from '../src/db.js';
+import { openDatabase, initializeApplications, saveApplication } from '../src/db.js';
 import { initializeAuth, DEMO_USERS } from '../src/auth.js';
 import { createRequestHandler } from '../src/app.js';
 
@@ -65,4 +65,20 @@ export function getApplications(url, cookie = '', query = '') {
 }
 export function rows(db) {
   return db.prepare('SELECT * FROM applications ORDER BY id').all().map(row => ({ ...row }));
+}
+
+// Небольшой набор для функциональной проверки границ страниц, не нагрузочный тест.
+export function seedPaginationApplications(db, firstCount, secondCount) {
+  const find = db.prepare('SELECT id FROM "user" WHERE email = ?');
+  const first = find.get(parent.email).id;
+  const second = find.get(otherParent.email).id;
+  for (let i = 1; i <= Math.max(firstCount, secondCount); i++) {
+    if (i <= firstCount) saveApplication(db, {
+      ...example, area: 'Учебная заявка A-' + i, contact: `test-a-${i}@example.com`,
+    }, first);
+    if (i <= secondCount) saveApplication(db, {
+      ...example, area: 'Учебная заявка B-' + i, contact: `test-b-${i}@example.com`,
+    }, second);
+  }
+  return { first, second };
 }

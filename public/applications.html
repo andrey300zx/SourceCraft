@@ -23,10 +23,15 @@
       </div>
       {{NEW_APPLICATION}}
     </div>
-    <div class="list-count" aria-label="Количество заявок">Всего: {{LIST_COUNT}}</div>
+    <div class="list-summary">
+      <div class="list-count" aria-label="Количество заявок">Всего: {{LIST_COUNT}}</div>
+      <p class="list-range">{{LIST_RANGE}} <span aria-hidden="true">·</span> {{PAGE_INDICATOR}}</p>
+    </div>
+    {{PAGINATION_TOP}}
     <div class="applications-grid">
       {{LIST_ITEMS}}
     </div>
+    {{PAGINATION}}
   </main>
   <footer><div class="shell footer-inner"><span class="footer-brand">рядом.</span><span>Учебный прототип · ручной подбор занятий</span></div></footer>
 </body>
