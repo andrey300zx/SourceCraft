@@ -4,6 +4,8 @@ const errorBox = document.querySelector('#form-error');
 const successBox = document.querySelector('#form-success');
 const method = document.querySelector('#contactMethod');
 const contact = document.querySelector('#contact');
+const myApplicationsLink = document.querySelector('#my-applications-link');
+const renewSession = document.querySelector('#renew-session');
 
 const errorElements = {
   age: 'age-error',
@@ -23,6 +25,8 @@ function clearFieldError(name) {
 
 function clearMessages() {
   for (const name of Object.keys(errorElements)) clearFieldError(name);
+  myApplicationsLink.hidden = true;
+  renewSession.hidden = true;
   for (const box of [errorBox, successBox]) {
     box.hidden = true;
     box.textContent = '';
@@ -93,6 +97,7 @@ form.addEventListener('submit', async (event) => {
     });
     const result = await response.json();
     if (response.status !== 201) {
+      if (response.status === 401) renewSession.hidden = false;
       showError(result.message ?? 'Не удалось отправить заявку. Попробуйте ещё раз.', result.errors);
       return;
     }
@@ -101,6 +106,7 @@ form.addEventListener('submit', async (event) => {
     updateContactHint();
     successBox.textContent = result.message;
     successBox.hidden = false;
+    myApplicationsLink.hidden = false;
     successBox.focus();
   } catch {
     showError('Не удалось связаться с сервером. Проверьте подключение и попробуйте ещё раз.');

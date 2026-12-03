@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>Вход — Рядом</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/auth-ui.js" defer></script>
+</head>
+<body>
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="/" aria-label="Рядом — главная"><img src="/favicon.svg" width="38" height="38" alt=""><span>рядом<span class="brand-dot">.</span></span></a>
+    {{AUTH_NAV}}
+  </div></header>
+  <main class="shell auth-page">
+    <section class="auth-card" aria-labelledby="login-title">
+      <div class="eyebrow"><span></span> Учётная запись «Рядом»</div>
+      <h1 id="login-title">Вход</h1>
+      <p>Войдите, чтобы отправить заявку или посмотреть доступные вам заявки.</p>
+      <form id="login-form" action="/api/auth/sign-in/email" method="post" novalidate>
+        <div class="field">
+          <label for="login-email">Электронная почта</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" placeholder="name@example.com" maxlength="254" required>
+        </div>
+        <div class="field">
+          <label for="login-password">Пароль</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="128" placeholder="Введите пароль">
+        </div>
+        <div id="login-error" class="notice error" role="alert" tabindex="-1" hidden></div>
+        <button class="button primary submit" id="login-submit" type="submit">Войти <span aria-hidden="true">→</span></button>
+        <noscript><p class="notice error">Для входа включите JavaScript и обновите страницу.</p></noscript>
+      </form>
+      <p class="demo-note">Учебный прототип. Используйте вымышленные учётные записи из README.</p>
+    </section>
+  </main>
+  <footer><div class="shell footer-inner"><span class="footer-brand">рядом.</span><span>Учебный прототип · ручной подбор занятий</span></div></footer>
+</body>
+</html>

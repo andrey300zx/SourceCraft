@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f7f6f0">
+  <title>{{PAGE_TITLE}} — Рядом</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/auth-ui.js" defer></script>
+</head>
+<body>
+  <header class="header"><div class="shell header-inner">
+    <a class="brand" href="/" aria-label="Рядом — главная"><img src="/favicon.svg" width="38" height="38" alt=""><span>рядом<span class="brand-dot">.</span></span></a>
+    {{AUTH_NAV}}
+  </div></header>
+  <main class="shell applications-page">
+    <div class="list-heading">
+      <div>
+        <div class="eyebrow"><span></span> {{ROLE_LABEL}}</div>
+        <h1>{{PAGE_TITLE}}</h1>
+        <p>{{PAGE_LEAD}}</p>
+      </div>
+      {{NEW_APPLICATION}}
+    </div>
+    <div class="list-count" aria-label="Количество заявок">Всего: {{LIST_COUNT}}</div>
+    <div class="applications-grid">
+      {{LIST_ITEMS}}
+    </div>
+  </main>
+  <footer><div class="shell footer-inner"><span class="footer-brand">рядом.</span><span>Учебный прототип · ручной подбор занятий</span></div></footer>
+</body>
+</html>
