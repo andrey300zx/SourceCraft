@@ -175,7 +175,23 @@ npm run test:e2e
 | V2 | Вход Better Auth, владелец и доступ по роли, общий список | [versions/v2](https://github.com/andrey300zx/SourceCraft/tree/versions/v2) |
 | V3 | Постраничный вывод заявок в существующих списках | [versions/v3](https://github.com/andrey300zx/SourceCraft/tree/versions/v3) |
 
-В истории Git сохранены отдельные коммиты с сообщениями «Версия 1: лендинг и заявка», «Версия 2: вход и владелец заявки» и «Версия 3: постраничный вывод заявок». История не переписывается.
+### Контрольные коммиты по пяти результатам (этап 6)
+
+Каждый результат имеет отдельный содержательный коммит. Полный SHA ведёт непосредственно к коммиту GitHub и его изменениям; контрольные коммиты входят в историю `main`.
+
+| Этап / результат | Сообщение коммита | Полный SHA |
+| --- | --- | --- |
+| 1 — документы V1 | `docs: prepare Ryadom V1 requirements and development plan` | [`62c703f291f1b857d405c4078f55b9caff9d8cc8`](https://github.com/andrey300zx/SourceCraft/commit/62c703f291f1b857d405c4078f55b9caff9d8cc8) |
+| 2 — рабочая V1 | `Версия 1: лендинг и заявка` | [`ab983bef24083e747785b722ed167c7916e086e9`](https://github.com/andrey300zx/SourceCraft/commit/ab983bef24083e747785b722ed167c7916e086e9) |
+| 3 — исправление ошибки V1 | `Убрать placeholder из списка способов связи` | [`0d6f68e2b9a29eff7bbc64b89c03c4f675f5d8c5`](https://github.com/andrey300zx/SourceCraft/commit/0d6f68e2b9a29eff7bbc64b89c03c4f675f5d8c5) |
+| 4 — V2, вход и владелец заявки | `Версия 2: вход и владелец заявки` | [`ce4d6c7e9026793e10933484b3c95bcf5dd7e912`](https://github.com/andrey300zx/SourceCraft/commit/ce4d6c7e9026793e10933484b3c95bcf5dd7e912) |
+| 5 — V3, постраничный вывод | `Версия 3: постраничный вывод заявок` | [`ad2b65a7897f6247d0755e2e91e07418628b7c8c`](https://github.com/andrey300zx/SourceCraft/commit/ad2b65a7897f6247d0755e2e91e07418628b7c8c) |
+
+Ветка `versions/v1` закрепляет окончательную V1 после исправления и внесения записи в журнал (коммит [4de087a](https://github.com/andrey300zx/SourceCraft/commit/4de087a9f20902cbefb6879152d367ed95959f4a)); исходный рабочий вариант V1 и отдельное исправление также доступны по SHA выше. `versions/v2` закрепляет принятый результат V2 ([a37f197](https://github.com/andrey300zx/SourceCraft/commit/a37f1972387f693bad4048f4a0400633af1b2ea1)), `versions/v3` — рабочую V3 ([ad2b65a](https://github.com/andrey300zx/SourceCraft/commit/ad2b65a7897f6247d0755e2e91e07418628b7c8c)). Так сохраняются как промежуточная история, так и три независимо запускаемых исходных состояния.
+
+[Полная история коммитов main](https://github.com/andrey300zx/SourceCraft/commits/main/) · [Журнал](zhurnal.md)
+
+История не переписывается, а итоговая проверка документации фиксируется следующим отдельным коммитом.
 
 Чтобы независимо запустить любую версию, клонируйте её в отдельную папку, например:
 
