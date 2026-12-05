@@ -336,3 +336,52 @@ test('V3: пустой список и ровно одна страница; к�
   assert.ok(one.includes('Показано 1–10 из 10'));
   assert.ok(!one.includes('class="pagination"'));
 });
+
+test('RC-01/05/06: гость сохраняет только корректный номер страницы; API не раскрывает данные', async t => {
+  const env = await fixture({ anotherParent: true });
+  t.after(() => env.close());
+  const { second } = seedPaginationApplications(env.db, 13, 10);
+  for (const value of ['2', '1', '999999', String(Number.MAX_SAFE_INTEGER)]) {
+    const page = await fetch(env.url + '/applications?page=' + value + '&role=staff&owner_id=' + second + '&next=https%3A%2F%2Fexample.invalid', { redirect: 'manual' });
+    assert.equal(page.status, 302);
+    assert.equal(page.headers.get('location'), '/login?next=applications&page=' + value);
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.equal(await page.text(), '');
+  }
+  for (const value of [null, '', '0', '-1', '2.5', 'abc', '02', '1e3', '9007199254740992', '//example.invalid', '2&role=staff', ' 2', '2 ', '2\n', '2\r', '2\t']) {
+    const suffix = value === null ? '' : '?page=' + encodeURIComponent(value);
+    const page = await fetch(env.url + '/applications' + suffix, { redirect: 'manual' });
+    assert.equal(page.status, 302, String(value));
+    assert.equal(page.headers.get('location'), '/login?next=applications', String(value));
+    assert.equal(await page.text(), '');
+  }
+  const denied = await getApplications(env.url, '', '?page=2&role=staff&owner_id=' + second);
+  assert.equal(denied.status, 401);
+  const body = await denied.json();
+  assert.ok(!('applications' in body) && !('pagination' in body));
+});
+
+test('RC-07/R4: прямой адрес доступен только с действующей сессией; выход и истечение возвращают к входу с page', async t => {
+  const env = await fixture({ anotherParent: true });
+  t.after(() => env.close());
+  seedPaginationApplications(env.db, 13, 10);
+  const cookie = await login(env.url, parent);
+  const valid = await fetch(env.url + '/applications?page=2', { headers: { cookie }, redirect: 'manual' });
+  assert.equal(valid.status, 200);
+  const html = await valid.text();
+  assert.ok(html.includes('Мои заявки') && html.includes('Показано 11–13 из 13'));
+  assert.ok(!html.includes('Учебная заявка B-'));
+  const loggedOut = await fetch(env.url + '/api/auth/sign-out', {
+    method: 'POST', headers: { cookie, Origin: env.url, 'Content-Type': 'application/json' }, body: '{}',
+  });
+  assert.equal(loggedOut.status, 200);
+  const expired = await login(env.url, parent);
+  env.db.exec('UPDATE session SET expiresAt = 0');
+  for (const invalid of [cookie, expired, 'better-auth.session_token=invalid']) {
+    const response = await fetch(env.url + '/applications?page=2', { headers: { cookie: invalid }, redirect: 'manual' });
+    assert.equal(response.status, 302);
+    assert.equal(response.headers.get('location'), '/login?next=applications&page=2');
+    assert.equal(await response.text(), '');
+    assert.equal((await getApplications(env.url, invalid, '?page=2')).status, 401);
+  }
+});
