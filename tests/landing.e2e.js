@@ -244,10 +244,133 @@ test('V3: три сценария подряд; навигация, диапаз
     expect(await cardTitles()).toEqual(titleIds(all.slice(0, 10)));
     await signOut(page);
     await page.goto(env.url + '/applications?page=2');
-    await expect(page).toHaveURL(/\/login\?next=applications$/);
+    await expect(page).toHaveURL(/\/login\?next=applications&page=2$/);
     expect(errors).toEqual([]);
     expect(consoleErrors).toEqual([]);
   } finally {
     await env.close();
   }
+});
+
+test('RC-02/03/04: возврат на страницу 2 для родителя и сотрудника, в том числе после неверного пароля', async ({ page }) => {
+  const env = await fixture({ anotherParent: true });
+  try {
+    const { first } = seedPaginationApplications(env.db, 13, 10);
+    await page.goto(env.url + '/applications?page=2');
+    await expect(page).toHaveURL(env.url + '/login?next=applications&page=2');
+    await expect(page.locator('.application-card')).toHaveCount(0);
+    await fillLogin(page, { ...parent, password: 'wrong-password' });
+    await expect(page.locator('#login-error')).toContainText('Неверная электронная почта или пароль.');
+    await expect(page).toHaveURL(env.url + '/login?next=applications&page=2');
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/applications?page=2');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Мои заявки');
+    await expect(page.locator('.list-count')).toHaveText('Всего: 13');
+    await expect(page.locator('.list-range')).toHaveText(/Показано 11–13 из 13.*Страница 2 из 2/);
+    await expect(page.locator('.application-card')).toHaveCount(3);
+    const own = rows(env.db).reverse().filter(row => row.owner_id === first).slice(10);
+    expect(await page.locator('.application-title h2').allTextContents()).toEqual(own.map(row => 'Заявка №' + row.id));
+    await expect(page.getByText(/Учебная заявка B-/)).toHaveCount(0);
+    await signOut(page);
+
+    await page.goto(env.url + '/applications?page=2');
+    await expect(page).toHaveURL(env.url + '/login?next=applications&page=2');
+    await fillLogin(page, staff);
+    await expect(page).toHaveURL(env.url + '/applications?page=2');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Входящие заявки');
+    await expect(page.locator('.list-count')).toHaveText('Всего: 23');
+    await expect(page.locator('.list-range')).toHaveText(/Показано 11–20 из 23.*Страница 2 из 3/);
+    await expect(page.locator('.application-card')).toHaveCount(10);
+    expect(await page.locator('.application-title h2').allTextContents()).toEqual(rows(env.db).reverse().slice(10, 20).map(row => 'Заявка №' + row.id));
+  } finally { await env.close(); }
+});
+
+test('RC-05: неверный номер возвращает на первую страницу, допустимый большой номер ограничивается после входа; пустой список', async ({ page }) => {
+  const env = await fixture({ anotherParent: true });
+  try {
+    seedPaginationApplications(env.db, 13, 10);
+    await page.goto(env.url + '/applications?page=2.5');
+    await expect(page).toHaveURL(env.url + '/login?next=applications');
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/applications');
+    await expect(page.locator('.list-range')).toHaveText(/Показано 1–10 из 13.*Страница 1 из 2/);
+    await signOut(page);
+    // Непосредственный URL входа не может обойти валидацию параметра page.
+    await page.goto(env.url + '/login?next=applications&page=2%0A');
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/applications');
+    await expect(page.locator('.list-range')).toHaveText(/Страница 1 из 2/);
+    await signOut(page);
+    const high = String(Number.MAX_SAFE_INTEGER);
+    await page.goto(env.url + '/applications?page=' + high);
+    await expect(page).toHaveURL(env.url + '/login?next=applications&page=' + high);
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/applications?page=' + high);
+    await expect(page.locator('.list-range')).toHaveText(/Показано 11–13 из 13.*Страница 2 из 2/);
+    await expect(page.locator('.application-card')).toHaveCount(3);
+    await signOut(page);
+    // Изолированный пустой набор без удаления ранее созданных тестовых заявок.
+    const empty = await fixture();
+    try {
+      await page.goto(empty.url + '/applications?page=2');
+      await expect(page).toHaveURL(empty.url + '/login?next=applications&page=2');
+      await fillLogin(page, parent);
+      await expect(page).toHaveURL(empty.url + '/applications?page=2');
+      await expect(page.locator('.list-count')).toHaveText('Всего: 0');
+      await expect(page.locator('.list-range')).toHaveText(/Заявок нет.*Страница 1 из 1/);
+      await expect(page.locator('.application-card')).toHaveCount(0);
+      await expect(page.getByText('У вас пока нет заявок')).toBeVisible();
+    } finally { await empty.close(); }
+  } finally { await env.close(); }
+});
+
+test('RC-06: произвольные next и page не перенаправляют за пределы приложения или не расширяют доступ', async ({ page }) => {
+  const env = await fixture({ anotherParent: true });
+  try {
+    const { second } = seedPaginationApplications(env.db, 13, 10);
+    const outside = [];
+    // Даже при регрессии тест не отправляет запросы на внешний адрес.
+    await page.route('**/*', async route => {
+      if (new URL(route.request().url()).origin !== env.url) {
+        outside.push(route.request().url());
+        await route.abort();
+      } else await route.continue();
+    });
+    for (const target of ['https://example.invalid', '//example.invalid']) {
+      await page.goto(env.url + '/login?next=' + encodeURIComponent(target) + '&page=2&role=staff');
+      await fillLogin(page, parent);
+      await expect(page).toHaveURL(env.url + '/#application');
+      await signOut(page);
+    }
+    await page.goto(env.url + '/login?next=applications&page=' + encodeURIComponent('//example.invalid') + '&role=staff&owner_id=' + second);
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/applications');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Мои заявки');
+    await expect(page.locator('.list-count')).toHaveText('Всего: 13');
+    await expect(page.locator('.list-range')).toHaveText(/Страница 1 из 2/);
+    await expect(page.getByText(/Учебная заявка B-/)).toHaveCount(0);
+    expect(outside).toEqual([]);
+  } finally { await env.close(); }
+});
+
+test('RC-07: обычный вход обеих ролей и уже авторизованный прямой переход сохранены', async ({ page }) => {
+  const env = await fixture({ anotherParent: true });
+  try {
+    seedPaginationApplications(env.db, 13, 10);
+    await page.goto(env.url + '/login');
+    await fillLogin(page, parent);
+    await expect(page).toHaveURL(env.url + '/#application');
+    await expect(page.locator('#submit-button')).toBeEnabled();
+    await page.goto(env.url + '/applications?page=2');
+    await expect(page).toHaveURL(env.url + '/applications?page=2');
+    await expect(page.locator('.list-range')).toHaveText(/Страница 2 из 2/);
+    await signOut(page);
+    await page.goto(env.url + '/login');
+    await fillLogin(page, staff);
+    await expect(page).toHaveURL(env.url + '/applications');
+    await expect(page.locator('.list-range')).toHaveText(/Страница 1 из 3/);
+    await page.goto(env.url + '/applications?page=2');
+    await expect(page).toHaveURL(env.url + '/applications?page=2');
+    await expect(page.locator('.list-range')).toHaveText(/Страница 2 из 3/);
+  } finally { await env.close(); }
 });

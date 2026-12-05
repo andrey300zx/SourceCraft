@@ -41,8 +41,18 @@ if (loginForm) {
       const result = await response.json();
       passwordField.value = '';
       // Допускаются только два внутренних адреса; параметр next не является произвольным URL.
-      const next = new URLSearchParams(location.search).get('next');
-      location.assign(result.user?.role === 'staff' || next === 'applications' ? '/applications' : '/#application');
+      const params = new URLSearchParams(location.search);
+      const next = params.get('next');
+      const page = params.get('page') ?? '';
+      const number = Number(page);
+      const validPage = Number.isSafeInteger(number) && number > 0 && String(number) === page;
+      // Сохраняем page только для явно разрешённого намерения вернуться к списку.
+      // Фильтрация владельца и ограничение последней страницей остаются на сервере.
+      if (next === 'applications') {
+        location.assign('/applications' + (validPage ? '?page=' + page : ''));
+      } else {
+        location.assign(result.user?.role === 'staff' ? '/applications' : '/#application');
+      }
     } catch {
       showError('Не удалось связаться с сервером. Попробуйте ещё раз.');
     } finally {

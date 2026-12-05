@@ -182,10 +182,16 @@ export function createRequestHandler({ db, auth, baseURL, city = '[городе]
         }
         if (pathname === '/applications') {
           const user = await sessionUser(req);
-          if (!user) return redirect(res, '/login?next=applications');
+          const requestedPage = new URL(req.url, origin).searchParams.get('page');
+          if (!user) {
+            // Сохраняем только номер: адрес, next, роль и владелец не задаются клиентом.
+            const number = Number(requestedPage);
+            const validPage = Number.isSafeInteger(number) && number > 0 && String(number) === requestedPage;
+            const suffix = validPage ? '&page=' + requestedPage : '';
+            return redirect(res, '/login?next=applications' + suffix);
+          }
           if (!canRead(user)) return sendJson(res, 403, { message: 'Доступ запрещён.' });
           const staff = user.role === 'staff';
-          const requestedPage = new URL(req.url, origin).searchParams.get('page');
           const { applications: rows, pagination } = getApplicationPage(db, user, requestedPage);
           return renderPage(res, req, 'applications.html', {
             AUTH_NAV: innerNavigation(user),
